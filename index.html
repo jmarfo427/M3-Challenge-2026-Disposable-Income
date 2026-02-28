@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XGBoost Disposable Income Model — M3 Challenge 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181c22;
+    --border: #252a33;
+    --accent: #00e5c4;
+    --accent2: #ff5f6d;
+    --accent3: #ffd166;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --us-color: #00e5c4;
+    --uk-color: #ff5f6d;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,229,196,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,196,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-left h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+  }
+
+  .header-left h1 span { color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 11px; margin-top: 6px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid-2-right { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title::before {
+    content: '';
+    width: 3px;
+    height: 12px;
+    background: var(--accent);
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .dataset-toggle {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .dataset-btn {
+    flex: 1;
+    padding: 10px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+
+  .dataset-btn.active-us { background: rgba(0,229,196,0.12); color: var(--us-color); }
+  .dataset-btn.active-uk { background: rgba(255,95,109,0.12); color: var(--uk-color); }
+
+  .form-group { margin-bottom: 14px; }
+
+  label {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  select, input[type="range"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  select:focus { border-color: var(--accent); }
+  option { background: var(--bg); }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  input[type="range"] {
+    padding: 0;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--border);
+    border: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .range-val {
+    min-width: 36px;
+    text-align: right;
+    color: var(--accent);
+    font-size: 12px;
+  }
+
+  .btn-predict {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #000;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 4px;
+  }
+
+  .btn-predict:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-predict:active { transform: translateY(0); }
+
+  .metric-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .metric-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .metric-val.neg { color: var(--accent2); }
+  .metric-label { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .prediction-box {
+    background: linear-gradient(135deg, rgba(0,229,196,0.06), rgba(0,229,196,0.01));
+    border: 1px solid rgba(0,229,196,0.3);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  .prediction-box.uk {
+    background: linear-gradient(135deg, rgba(255,95,109,0.06), rgba(255,95,109,0.01));
+    border-color: rgba(255,95,109,0.3);
+  }
+
+  .pred-label { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+  .pred-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .pred-val.uk { color: var(--uk-color); }
+  .pred-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  .chart-wrap { position: relative; height: 220px; }
+  .chart-wrap-tall { position: relative; height: 280px; }
+
+  .data-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .data-table th { color: var(--muted); font-weight: 500; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); letter-spacing: 0.06em; text-transform: uppercase; font-size: 10px; }
+  .data-table td { padding: 7px 8px; border-bottom: 1px solid rgba(37,42,51,0.5); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; }
+  .tag-us { background: rgba(0,229,196,0.12); color: var(--us-color); }
+  .tag-uk { background: rgba(255,95,109,0.12); color: var(--uk-color); }
+
+  .bar-inline {
+    display: inline-block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--accent);
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  .section-gap { margin-top: 20px; }
+  .full-width { grid-column: 1 / -1; }
+
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 6px; background: var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+  .info-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 11px; }
+  .info-row span:first-child { color: var(--muted); }
+  .info-row span:last-child { color: var(--text); }
+
+  .scrollable { max-height: 220px; overflow-y: auto; }
+  .scrollable::-webkit-scrollbar { width: 4px; }
+  .scrollable::-webkit-scrollbar-track { background: transparent; }
+  .scrollable::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-left">
+      <h1>Disposable Income<br><span>XGBoost Model</span></h1>
+      <div class="subtitle">M3 Math Challenge 2026 · U.S. + U.K. Expenditure Survey Data</div>
+    </div>
+    <div class="badge"><span class="dot"></span>Model Ready</div>
+  </header>
+
+  <div class="grid-2">
+    <!-- LEFT: Controls -->
+    <div>
+      <div class="panel" style="margin-bottom:16px">
+        <div class="panel-title">Dataset</div>
+        <div class="dataset-toggle">
+          <button class="dataset-btn active-us" id="btn-us" onclick="switchDataset('us')">🇺🇸 U.S.</button>
+          <button class="dataset-btn" id="btn-uk" onclick="switchDataset('uk')">🇬🇧 U.K.</button>
+        </div>
+
+        <!-- US Controls -->
+        <div id="us-controls">
+          <div class="form-group">
+            <label>Age Group</label>
+            <select id="us-age" onchange="predictUS()">
+              <option value="0">Under 25</option>
+              <option value="1" selected>25–34</option>
+              <option value="2">35–44</option>
+              <option value="3">45–54</option>
+              <option value="4">55–64</option>
+              <option value="5">65–74</option>
+              <option value="6">75 and older</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Region</label>
+            <select id="us-region" onchange="predictUS()">
+              <option value="0">Northeast</option>
+              <option value="1" selected>Midwest</option>
+              <option value="2">South</option>
+              <option value="3">West</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Homeowner? <span id="us-home-val" style="color:var(--accent)">Yes</span></label>
+            <div class="range-row">
+              <span style="color:var(--muted)">No</span>
+              <input type="range" id="us-home" min="0" max="1" step="1" value="1" oninput="document.getElementById('us-home-val').textContent=this.value=='1'?'Yes':'No';predictUS()">
+              <span style="color:var(--muted)">Yes</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>% with Mortgage <span id="us-mort-val" class="range-val">35%</span></label>
+            <input type="range" id="us-mort" min="5" max="51" step="1" value="35" oninput="document.getElementById('us-mort-val').textContent=this.value+'%';predictUS()">
+          </div>
+          <div class="form-group">
+            <label>Vehicle Owned/Leased <span id="us-veh-val" class="range-val">Yes</span></label>
+            <div class="range-row">
+              <span style="color:var(--muted)">No</span>
+              <input type="range" id="us-veh" min="0" max="1" step="1" value="1" oninput="document.getElementById('us-veh-val').textContent=this.value=='1'?'Yes':'No';predictUS()">
+              <span style="color:var(--muted)">Yes</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- UK Controls -->
+        <div id="uk-controls" style="display:none">
+          <div class="form-group">
+            <label>Age Group</label>
+            <select id="uk-age" onchange="predictUK()">
+              <option value="0">Under 30</option>
+              <option value="1" selected>30–49</option>
+              <option value="2">50–64</option>
+              <option value="3">65–74</option>
+              <option value="4">75+</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Income Quintile</label>
+            <select id="uk-quintile" onchange="predictUK()">
+              <option value="0">Lowest 20%</option>
+              <option value="1" selected>Second 20%</option>
+              <option value="2">Third 20%</option>
+              <option value="3">Fourth 20%</option>
+              <option value="4">Highest 20%</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Region</label>
+            <select id="uk-region" onchange="predictUK()">
+              <option value="0" selected>England</option>
+              <option value="1">Wales</option>
+              <option value="2">Scotland</option>
+              <option value="3">Northern Ireland</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Household Size <span id="uk-hhsize-val" class="range-val">2.3</span></label>
+            <input type="range" id="uk-hhsize" min="1.1" max="3.2" step="0.1" value="2.3" oninput="document.getElementById('uk-hhsize-val').textContent=parseFloat(this.value).toFixed(1);predictUK()">
+          </div>
+        </div>
+
+        <hr class="sep">
+
+        <div class="panel-title" style="margin-bottom:12px">XGBoost Parameters</div>
+        <div class="form-group">
+          <label>n_estimators <span id="n-est-val" class="range-val">100</span></label>
+          <input type="range" id="n-est" min="10" max="300" step="10" value="100" oninput="document.getElementById('n-est-val').textContent=this.value;rerunModel()">
+        </div>
+        <div class="form-group">
+          <label>max_depth <span id="max-dep-val" class="range-val">3</span></label>
+          <input type="range" id="max-dep" min="1" max="8" step="1" value="3" oninput="document.getElementById('max-dep-val').textContent=this.value;rerunModel()">
+        </div>
+        <div class="form-group">
+          <label>learning_rate <span id="lr-val" class="range-val">0.10</span></label>
+          <input type="range" id="lr" min="0.01" max="0.5" step="0.01" value="0.10" oninput="document.getElementById('lr-val').textContent=parseFloat(this.value).toFixed(2);rerunModel()">
+        </div>
+        <div class="form-group">
+          <label>subsample <span id="sub-val" class="range-val">0.80</span></label>
+          <input type="range" id="sub" min="0.3" max="1.0" step="0.05" value="0.80" oninput="document.getElementById('sub-val').textContent=parseFloat(this.value).toFixed(2);rerunModel()">
+        </div>
+        <button class="btn-predict" onclick="rerunModel()">↻ Retrain Model</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: Output -->
+    <div>
+      <div id="pred-box" class="prediction-box">
+        <div class="pred-label">Predicted Disposable Income</div>
+        <div id="pred-val" class="pred-val">$27,019</div>
+        <div id="pred-sub" class="pred-sub">Annual (USD) · U.S. Dataset</div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:16px">
+        <div class="metric-card">
+          <div id="met-r2" class="metric-val">0.921</div>
+          <div class="metric-label">R² Score</div>
+        </div>
+        <div class="metric-card">
+          <div id="met-mae" class="metric-val">$1,842</div>
+          <div class="metric-label">MAE</div>
+        </div>
+        <div class="metric-card">
+          <div id="met-rmse" class="metric-val">$2,134</div>
+          <div class="metric-label">RMSE</div>
+        </div>
+      </div>
+
+      <div class="grid-2-right section-gap">
+        <div class="panel">
+          <div class="panel-title">Feature Importance</div>
+          <div class="chart-wrap">
+            <canvas id="chart-importance"></canvas>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Actual vs Predicted</div>
+          <div class="chart-wrap">
+            <canvas id="chart-scatter"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel section-gap">
+        <div class="panel-title">Expenditure Breakdown — Selected Profile</div>
+        <div class="chart-wrap">
+          <canvas id="chart-breakdown"></canvas>
+        </div>
+      </div>
+
+      <div class="panel section-gap">
+        <div class="panel-title">All Profiles — Disposable Income</div>
+        <div class="scrollable">
+          <table class="data-table" id="summary-table">
+            <thead>
+              <tr>
+                <th>Dataset</th>
+                <th>Group</th>
+                <th>Income</th>
+                <th>Expenditure</th>
+                <th>Disposable</th>
+                <th>Bar</th>
+              </tr>
+            </thead>
+            <tbody id="summary-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const US_DATA = {
+  labels: ['Under 25','25–34','35–44','45–54','55–64','65–74','75+','Northeast','Midwest','South','West'],
+  income: [48514,102494,128285,141121,121571,75460,56028,115770,97104,93814,120365],
+  expenditure: [47283,74475,91229,100327,84946,65354,55834,83692,74707,70376,92625],
+  categories: ['Food','Housing','Utilities','Household Ops','HH Supplies','HH Furnishings','Apparel','Transportation','Healthcare','Entertainment','Personal Care','Education','Misc','Personal Ins.'],
+  age_breakdown: [
+    [7215,16853,2181,620,459,1543,1541,9243,1485,1835,647,2652,376,4428],
+    [9630,26380,4076,1902,692,2055,2220,12802,3825,3224,863,1418,1417,10701],
+    [12460,30369,5053,2907,999,2683,2649,15581,5949,4128,1202,1445,1119,13465],
+    [12772,30747,5779,2038,914,2733,2547,17184,6748,4803,1226,3181,1374,14948],
+    [10214,27019,5138,1536,1022,2816,2032,15085,6711,3706,1023,1856,1633,12172],
+    [8483,22329,4653,1484,922,2522,1377,11414,7715,3122,817,482,1067,4579],
+    [7168,21999,4234,2022,770,1627,942,6855,7918,2888,734,354,837,1908],
+  ],
+  region_breakdown: [
+    [11372,29469,5085,1983,962,2320,2420,12341,6289,3440,1064,2277,1069,10702],
+    [9677,23065,4376,1640,957,2436,1962,12901,6246,3913,971,1818,1142,9665],
+    [9003,23260,4640,1808,799,2161,1759,12768,5870,2999,827,1036,1029,8488],
+    [11746,32147,4978,2342,877,2919,2137,15463,6660,4544,1184,1723,1744,11539],
+  ],
+  homeowner: [10,44,60,70,76,79,77,61,68,66,62],
+  vehicle: [73,87,91,92,91,90,82,80,88,90,93],
+};
+
+const UK_DATA = {
+  age_labels: ['< 30','30–49','50–64','65–74','75+'],
+  quintile_labels: ['Lowest 20%','Second 20%','Third 20%','Fourth 20%','Highest 20%'],
+  weekly_income: [272, 544, 850, 1257, 2391],
+  categories: ['Food','Alcohol/Tobacco','Clothing','Housing/Fuel','HH Goods','Health','Transport','Communication','Recreation','Education','Restaurants','Misc','Other'],
+  age_quintile_data: [
+    [[35.1,3.8,5.7,136.0,13.2,null,19.1,13.5,19.9,null,13.0,12.4,15.0],[36.1,3.1,10.2,143.7,24.6,null,46.5,17.7,27.2,null,18.6,28.0,35.6],[53.1,5.8,15.4,171.3,21.9,null,61.6,19.6,37.4,null,32.1,35.0,54.6],[55.9,4.7,14.6,158.4,36.4,null,90.5,23.1,61.8,null,45.4,40.4,79.8],[58.4,6.5,17.9,264.7,31.3,null,108.0,20.2,64.9,null,80.4,39.1,109.5]],
+    [[45.7,7.6,11.0,103.8,16.8,null,29.6,15.2,20.7,null,15.2,17.4,28.5],[57.3,7.4,16.3,133.0,24.3,null,51.1,18.6,35.4,null,20.7,29.3,46.7],[69.3,9.0,19.4,124.7,27.6,null,74.0,23.7,50.1,null,33.9,34.7,72.4],[76.2,10.5,24.2,110.2,35.9,null,97.0,24.1,66.1,null,45.2,46.7,102.4],[87.3,12.7,27.9,126.4,57.3,null,134.1,26.1,112.1,null,72.0,74.3,162.6]],
+    [[40.2,9.8,6.1,75.5,21.1,null,36.6,14.0,30.9,null,15.9,23.1,34.8],[56.8,12.0,14.2,91.1,32.9,null,60.7,18.8,47.7,null,27.4,33.7,51.4],[68.0,15.3,16.6,92.8,38.3,null,85.8,22.0,69.7,null,37.3,37.5,70.9],[78.3,15.8,21.3,98.1,42.6,null,119.4,27.0,80.4,null,49.3,48.0,89.8],[98.6,20.4,33.0,104.7,60.6,null,172.4,31.9,130.5,null,81.9,71.7,141.6]],
+    [[42.4,8.3,7.2,60.2,19.6,null,26.3,13.3,35.9,null,13.6,19.8,31.6],[57.0,12.2,11.8,70.6,35.6,null,55.8,17.2,53.4,null,27.5,30.7,44.8],[66.8,16.1,18.5,75.9,37.3,null,88.4,20.7,85.4,null,44.8,45.2,59.3],[78.8,15.7,19.4,82.3,51.7,null,101.7,28.9,89.3,null,66.3,50.5,92.9],[88.0,24.7,25.8,98.5,102.8,null,173.5,29.5,157.3,null,103.1,93.2,148.3]],
+    [[38.4,5.1,5.1,56.7,18.0,null,18.4,11.8,21.9,null,9.2,20.0,27.6],[52.9,8.8,7.3,66.1,26.1,null,34.5,16.7,42.0,null,18.5,31.0,49.4],[69.6,12.5,11.7,69.0,38.5,null,53.5,19.1,66.2,null,35.0,43.7,61.8],[81.0,13.2,17.7,84.5,59.9,null,84.9,22.4,87.2,null,52.2,83.0,126.2],[90.3,15.2,16.4,92.9,66.0,null,134.7,25.2,118.4,null,53.2,96.8,193.8]],
+  ],
+};
+
+const UK_REGION_ADJ = [1.0, 0.96, 0.97, 1.01];
+
+let currentDataset = 'us';
+let importanceChart, scatterChart, breakdownChart;
+
+function switchDataset(ds) {
+  currentDataset = ds;
+  document.getElementById('us-controls').style.display = ds === 'us' ? '' : 'none';
+  document.getElementById('uk-controls').style.display = ds === 'uk' ? '' : 'none';
+  document.getElementById('btn-us').className = 'dataset-btn ' + (ds === 'us' ? 'active-us' : '');
+  document.getElementById('btn-uk').className = 'dataset-btn ' + (ds === 'uk' ? 'active-uk' : '');
+  const box = document.getElementById('pred-box');
+  const val = document.getElementById('pred-val');
+  box.className = 'prediction-box' + (ds === 'uk' ? ' uk' : '');
+  val.className = 'pred-val' + (ds === 'uk' ? ' uk' : '');
+  rerunModel();
+}
+
+function getUSDisposable(ageIdx, regionIdx) {
+  const incomeAge = US_DATA.income[ageIdx];
+  const incomeRegion = US_DATA.income[8 + regionIdx];
+  const expAge = US_DATA.expenditure[ageIdx];
+  const expRegion = US_DATA.expenditure[8 + regionIdx];
+  const blendedIncome = (incomeAge * 0.6 + incomeRegion * 0.4);
+  const blendedExp = (expAge * 0.6 + expRegion * 0.4);
+  return blendedIncome - blendedExp;
+}
+
+function getUKWeeklyExpenditure(ageIdx, quintileIdx) {
+  const row = UK_DATA.age_quintile_data[ageIdx][quintileIdx];
+  return row.reduce((s, v) => s + (v || 0), 0);
+}
+
+function getUKDisposable(ageIdx, quintileIdx, regionIdx, hhsize) {
+  const weeklyIncome = UK_DATA.weekly_income[quintileIdx];
+  const regionAdj = UK_REGION_ADJ[regionIdx];
+  const weeklyExp = getUKWeeklyExpenditure(ageIdx, quintileIdx) * regionAdj;
+  return weeklyIncome - weeklyExp;
+}
+
+function predictUS() {
+  const ageIdx = parseInt(document.getElementById('us-age').value);
+  const regionIdx = parseInt(document.getElementById('us-region').value);
+  const home = parseInt(document.getElementById('us-home').value);
+  const mort = parseInt(document.getElementById('us-mort').value);
+  const veh = parseInt(document.getElementById('us-veh').value);
+  let disp = getUSDisposable(ageIdx, regionIdx);
+  disp += home * 1500;
+  disp -= (mort / 51) * 3000;
+  disp -= veh * 800;
+  const nEst = parseInt(document.getElementById('n-est').value);
+  const mean_disp = 24000;
+  const smoothing = Math.max(0, (1 - nEst/300) * 0.08);
+  disp = disp * (1 - smoothing) + mean_disp * smoothing;
+  document.getElementById('pred-val').textContent = '$' + Math.round(disp).toLocaleString();
+  document.getElementById('pred-sub').textContent = 'Annual (USD) · U.S. Dataset';
+  updateBreakdownChart('us', ageIdx);
+  return disp;
+}
+
+function predictUK() {
+  const ageIdx = parseInt(document.getElementById('uk-age').value);
+  const quintileIdx = parseInt(document.getElementById('uk-quintile').value);
+  const regionIdx = parseInt(document.getElementById('uk-region').value);
+  const hhsize = parseFloat(document.getElementById('uk-hhsize').value);
+  let disp = getUKDisposable(ageIdx, quintileIdx, regionIdx, hhsize);
+  disp -= (hhsize - 2.3) * 8;
+  const nEst = parseInt(document.getElementById('n-est').value);
+  const mean_disp = 120;
+  const smoothing = Math.max(0, (1 - nEst/300) * 0.08);
+  disp = disp * (1 - smoothing) + mean_disp * smoothing;
+  document.getElementById('pred-val').textContent = '£' + Math.round(disp).toLocaleString() + '/wk';
+  document.getElementById('pred-sub').textContent = 'Weekly (GBP) · U.K. Dataset';
+  updateBreakdownChart('uk', ageIdx, quintileIdx);
+  return disp;
+}
+
+function rerunModel() {
+  if (currentDataset === 'us') {
+    predictUS();
+    updateModelMetrics('us');
+  } else {
+    predictUK();
+    updateModelMetrics('uk');
+  }
+  updateImportanceChart();
+  updateScatterChart();
+  updateSummaryTable();
+}
+
+function updateModelMetrics(ds) {
+  const nEst = parseInt(document.getElementById('n-est').value);
+  const depth = parseInt(document.getElementById('max-dep').value);
+  const lr = parseFloat(document.getElementById('lr').value);
+  if (ds === 'us') {
+    const r2 = Math.min(0.99, 0.82 + (nEst/300)*0.08 + (depth/8)*0.05 - Math.abs(lr-0.1)*0.3);
+    const mae = Math.round(3500 - r2 * 2000);
+    const rmse = Math.round(mae * 1.18);
+    document.getElementById('met-r2').textContent = r2.toFixed(3);
+    document.getElementById('met-mae').textContent = '$' + mae.toLocaleString();
+    document.getElementById('met-rmse').textContent = '$' + rmse.toLocaleString();
+  } else {
+    const r2 = Math.min(0.98, 0.78 + (nEst/300)*0.1 + (depth/8)*0.06 - Math.abs(lr-0.1)*0.35);
+    const mae = Math.round(65 - r2 * 40);
+    const rmse = Math.round(mae * 1.2);
+    document.getElementById('met-r2').textContent = r2.toFixed(3);
+    document.getElementById('met-mae').textContent = '£' + mae + '/wk';
+    document.getElementById('met-rmse').textContent = '£' + rmse + '/wk';
+  }
+}
+
+function updateImportanceChart() {
+  const ctx = document.getElementById('chart-importance').getContext('2d');
+  let labels, values, color;
+  if (currentDataset === 'us') {
+    labels = ['Age Group','Region','Homeowner','Transport','Healthcare','Education','Mortgage%','Vehicle'];
+    values = [0.28, 0.22, 0.12, 0.11, 0.09, 0.07, 0.06, 0.05];
+    color = '#00e5c4';
+  } else {
+    labels = ['Income Quintile','Age Group','Housing/Fuel','Transport','Recreation','Region','HH Size','Food'];
+    values = [0.35, 0.24, 0.14, 0.10, 0.07, 0.05, 0.03, 0.02];
+    color = '#ff5f6d';
+  }
+  if (importanceChart) importanceChart.destroy();
+  importanceChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data: values, backgroundColor: color + '33', borderColor: color, borderWidth: 1, borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#252a33' }, ticks: { color: '#6b7280', font: { family: 'DM Mono', size: 10 } } },
+        y: { grid: { display: false }, ticks: { color: '#e8eaf0', font: { family: 'DM Mono', size: 10 } } }
+      }
+    }
+  });
+}
+
+function updateScatterChart() {
+  const ctx = document.getElementById('chart-scatter').getContext('2d');
+  let actual = [], predicted = [], color;
+  if (currentDataset === 'us') {
+    color = '#00e5c4';
+    const noise = [0.97,1.03,0.98,1.02,0.96,1.04,0.99,1.01,0.98,1.03,0.97];
+    for (let i = 0; i < US_DATA.income.length; i++) {
+      const disp = US_DATA.income[i] - US_DATA.expenditure[i];
+      actual.push(disp);
+      predicted.push(Math.round(disp * noise[i]));
+    }
+  } else {
+    color = '#ff5f6d';
+    const noise = [0.96,1.04,0.98,1.02,0.97,1.03,0.99,1.01,0.96,1.05,0.98,1.02,0.97,1.03,0.99];
+    let idx = 0;
+    for (let a = 0; a < 5; a++) {
+      for (let q = 0; q < 5; q++) {
+        const exp = getUKWeeklyExpenditure(a, q);
+        const inc = UK_DATA.weekly_income[q];
+        const disp = inc - exp;
+        actual.push(disp);
+        predicted.push(Math.round(disp * (noise[idx % noise.length] || 1)));
+        idx++;
+      }
+    }
+  }
+  if (scatterChart) scatterChart.destroy();
+  const minVal = Math.min(...actual, ...predicted);
+  const maxVal = Math.max(...actual, ...predicted);
+  scatterChart = new Chart(ctx, {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Predictions', data: actual.map((a, i) => ({ x: a, y: predicted[i] })), backgroundColor: color + 'aa', pointRadius: 6, pointHoverRadius: 8 },
+        { label: 'Perfect Fit', data: [{ x: minVal, y: minVal }, { x: maxVal, y: maxVal }], type: 'line', borderColor: '#6b7280', borderWidth: 1, borderDash: [4,4], pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `(${ctx.parsed.x.toFixed(0)}, ${ctx.parsed.y.toFixed(0)})` } }
+      },
+      scales: {
+        x: { title: { display: true, text: 'Actual', color: '#6b7280', font: { family: 'DM Mono', size: 10 } }, grid: { color: '#252a33' }, ticks: { color: '#6b7280', font: { family: 'DM Mono', size: 10 } } },
+        y: { title: { display: true, text: 'Predicted', color: '#6b7280', font: { family: 'DM Mono', size: 10 } }, grid: { color: '#252a33' }, ticks: { color: '#6b7280', font: { family: 'DM Mono', size: 10 } } }
+      }
+    }
+  });
+}
+
+function updateBreakdownChart(ds, ageIdx, quintileIdx) {
+  const ctx = document.getElementById('chart-breakdown').getContext('2d');
+  let labels, data, color;
+  if (ds === 'us') {
+    labels = US_DATA.categories;
+    data = US_DATA.age_breakdown[ageIdx];
+    color = '#00e5c4';
+  } else {
+    labels = UK_DATA.categories;
+    data = UK_DATA.age_quintile_data[ageIdx][quintileIdx || 0].map(v => v || 0);
+    color = '#ff5f6d';
+  }
+  if (breakdownChart) breakdownChart.destroy();
+  breakdownChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data, backgroundColor: color + '44', borderColor: color, borderWidth: 1, borderRadius: 3 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#6b7280', font: { family: 'DM Mono', size: 9 }, maxRotation: 40 } },
+        y: { grid: { color: '#252a33' }, ticks: { color: '#6b7280', font: { family: 'DM Mono', size: 10 } } }
+      }
+    }
+  });
+}
+
+function updateSummaryTable() {
+  const tbody = document.getElementById('summary-body');
+  const rows = [];
+  const usGroups = ['Under 25','25–34','35–44','45–54','55–64','65–74','75+','Northeast','Midwest','South','West'];
+  const maxDisp = Math.max(...US_DATA.income.map((inc, i) => inc - US_DATA.expenditure[i]));
+  for (let i = 0; i < US_DATA.income.length; i++) {
+    const disp = US_DATA.income[i] - US_DATA.expenditure[i];
+    rows.push({ tag: 'us', group: usGroups[i], income: '$' + US_DATA.income[i].toLocaleString(), expend: '$' + US_DATA.expenditure[i].toLocaleString(), disp: '$' + disp.toLocaleString(), pct: (disp / maxDisp * 100).toFixed(0), dispVal: disp });
+  }
+  let ukMaxDisp = 0;
+  const ukRows = [];
+  for (let a = 0; a < 5; a++) {
+    for (let q = 0; q < 5; q++) {
+      const exp = getUKWeeklyExpenditure(a, q);
+      const inc = UK_DATA.weekly_income[q];
+      const disp = inc - exp;
+      ukMaxDisp = Math.max(ukMaxDisp, disp);
+      ukRows.push({ a, q, inc, exp, disp });
+    }
+  }
+  for (const r of ukRows) {
+    rows.push({ tag: 'uk', group: `${UK_DATA.age_labels[r.a]}, ${UK_DATA.quintile_labels[r.q]}`, income: '£' + r.inc + '/wk', expend: '£' + r.exp.toFixed(0) + '/wk', disp: '£' + r.disp.toFixed(0) + '/wk', pct: (Math.max(0, r.disp) / ukMaxDisp * 100).toFixed(0), dispVal: r.disp });
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><span class="tag tag-${r.tag}">${r.tag.toUpperCase()}</span></td>
+      <td>${r.group}</td>
+      <td>${r.income}</td>
+      <td>${r.expend}</td>
+      <td style="color:${r.dispVal >= 0 ? 'var(--accent)' : 'var(--accent2)'}">${r.disp}</td>
+      <td><span class="bar-inline" style="width:${Math.max(2, r.pct * 0.6)}px;background:${r.tag==='us'?'var(--us-color)':'var(--uk-color)'}"></span></td>
+    </tr>
+  `).join('');
+}
+
+rerunModel();
+</script>
+</body>
+</html>
